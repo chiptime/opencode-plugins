@@ -71,15 +71,39 @@ The timestamp is computed when the hook runs using the machine's local clock (`D
 
 Blank blocks are unchanged. A trailing footer with the resolved label is preserved, including its original timestamp and any trailing whitespace. The plugin does not write log files.
 
+## OpenCode 2
+
+OpenCode 2 cannot run the plugin above: it has no `experimental.text.complete` hook, and plugins can no longer append to assistant text. The `v2/` directory is a separate plugin for OpenCode 2 that shows the same localized label in a different place. When an execution of a session finishes (succeeded, failed or interrupted), the prompt footer of that session shows the label and the local time, for example `Finalizado a las 14:05:09`.
+
+It differs from the v1 plugin:
+
+- It is a status line in the prompt footer, so the transcript itself is unchanged.
+- It shows one time per session, the last finished execution, instead of one footer per completed text block.
+- The time is kept in memory: it appears only for executions that finish while the TUI is running, and it is gone after a restart.
+- The label follows the system locale with the English fallback, using the same rules as v1 (see above). When OpenCode supplies the `label` or `locale` plugin options, they apply with the same precedence.
+
+OpenCode 2 loads every directory under `~/.config/opencode/plugins/` automatically (a server part named `index` and a TUI part named `tui`). OpenCode 1 ignores directories there, so both versions can be installed side by side. To install, link the directory:
+
+```sh
+ln -s "$HOME/Code/personal/opencode-plugins/timeline/v2" ~/.config/opencode/plugins/v2-time-footer
+```
+
+No build step and no `node_modules` are needed: OpenCode 2 compiles the TypeScript and JSX when it loads the plugin. Remove the link to uninstall it. After a restart, open `/plugins` to confirm that it loaded as `chiptime.time-footer`.
+
 ## Development
 
 From the repository root, install workspace dependencies with `bun install`. Then, from `timeline/`, run:
 
 ```sh
 bun test timeline.test.ts
+bun test
 bun run build
 npm pack --dry-run
 ```
+
+`bun test timeline.test.ts` runs the v1 tests only, like `npm test`. `bun test` also runs the v2 tests in `v2/v2.test.ts`, which cover the pure logic in `v2/core.ts` (the per-session finish times and the label formatting) and need no OpenCode runtime; they inject the clock and the locale. The TUI part `v2/tui.tsx` has no automated tests: it only wires that logic to the TUI slot.
+
+The v2 plugin is not published: `files` in `package.json` lists only the v1 files, so the npm package and the build in `dist/` are the same as before.
 
 The build emits `dist/index.js` for Bun and keeps `@opencode-ai/plugin` external. The dependency is imported only for types, so the compiled plugin has no runtime import of it; its peer dependency is optional. The package also includes `index.ts` so the types export resolves. `prepublishOnly` runs the tests and build before publication.
 
